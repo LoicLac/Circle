@@ -1,0 +1,91 @@
+Le Snap (Quantization / Verrouillage)
+1.1. Concept et Objectif Musical
+Le Snap (ou Quantization) est un processus qui contraint une valeur de paramètre continue à s'aligner sur des points d'ancrage discrets et prédéfinis. Ces points sont choisis pour leur intérêt musical, géométrique ou leur stabilité.
+	•	Objectif : Rendre l'instrument "jouable" en permettant à l'utilisateur d'atteindre facilement et de manière fiable des configurations sonores stables et reproductibles. C'est l'équivalent des frettes sur une guitare : il garantit la justesse structurelle.
+	•	Contrôle Utilisateur : L'intensité du Snap (Q, snap_amount, quantization) est contrôlée par un potentiomètre dédié.
+	◦	Q = 0 : Aucun effet, le paramètre est continu (mode "fretless").
+	◦	Q = 1 : Verrouillage total, le paramètre saute d'une cible à l'autre.
+	◦	0 < Q < 1 : Le paramètre est "attiré" vers la cible la plus proche, permettant un jeu intermédiaire.
+1.2. Chaîne de Traitement et Implémentation
+Le Snap s'exécute entièrement au Taux de Contrôle (~100-500 Hz). Il s'intègre après le mapping de la valeur brute du potentiomètre.
+Chaîne Logique :[Potentiomètre Brute (0..1)] -> [Mapping Plage] -> [SNAP MODULE] -> [Lissage] -> [Moteur Audio]
+Pseudo-code du module (MusicalParameter::ProcessSnap) :
+code C++
+
+
+IGNORE_WHEN_COPYING_START
+IGNORE_WHEN_COPYING_END
+    // raw_value: La valeur mappée (ex: 3.14)
+// snap_amount (Q): L'intensité du snap (ex: 0.8)
+// snap_targets: Le vecteur de cibles (ex: {1.0, 2.0, 3.0, 4.0})
+
+float ProcessSnap(float raw_value, float snap_amount) {
+    // 1. Gérer le cas où le snap est inactif
+    if (snap_amount < 0.001f || snap_targets_.empty()) {
+        return raw_value;
+    }
+
+    // 2. Trouver la cible la plus proche (avec hystérésis)
+    // L'hystérésis évite les sauts rapides si la valeur est à mi-chemin entre deux cibles.
+    // (Implémentation de l'hystérésis omise pour la clarté, mais cruciale)
+    float target = findClosestTarget(raw_value);
+
+    // 3. Mélanger (crossfade) entre la valeur brute et la cible
+    // C'est une simple interpolation linéaire.
+    float snapped_value = (1.0f - snap_amount) * raw_value + snap_amount * target;
+
+    return snapped_value;
+}
+  
+1.3. Tableau d'Application du SNAP par Équation
+
+Voici le tableau détaillé pour l'application du **Snap (Quantization)** à toutes les équations pertinentes de notre référentiel, avec les précisions mathématiques et les stratégies de mise à jour que vous avez demandées.
+
+---
+
+### **Tableau de Référence pour l'Implémentation du SNAP (Quantization)**
+
+| Équation / Paramètre | Snap Pertinent ? | Type de Cibles (Définition Mathématique) | Stratégie de Mise à Jour | Potentiel Musical |
+| :--- | :--- | :--- | :--- | :--- |
+| **Trochoïde / Rose (`k`)** | ✅ **Oui** | **Fractions Simples :** `k ∈ {p/q | p,q ∈ ℕ*, p≤16, q≤8}`. Ex: `{1, 1.5, 2, 2.5, 3, ...}` | **Table de `float` pré-calculée.** C'est la méthode la plus rapide. | Créer des timbres stables et périodiques avec un nombre de pétales/boucles bien défini. Essentiel pour la jouabilité. |
+| **Lissajous (Ratio `α/β`)** | ✅ **Oui** | **Fractions Simples (Farey) :** `r = α/β ∈ {p/q | gcd(p,q)=1, q≤8}`. Ex: `{1/2, 2/3, 3/4, 1, ...}` | **Calcul.** L'utilisateur contrôle `α` et `β` bruts. Le système calcule `r = α/β`, trouve le `r_target` le plus proche, puis ajuste une des deux valeurs (ex: `β_new = α / r_target`). | Obtenir des figures stables et des intervalles musicaux clairs entre les deux axes. Clé pour passer de textures denses à des motifs lisibles. |
+| **Polygone Étoilé (`s`)** | ✅ **Oui, crucial** | **Entiers Copremiers avec `N` :** `s ∈ {i | 2 ≤ i ≤ N-2, gcd(N, i) = 1}` | **Calcul dynamique.** La liste des cibles `s` valides doit être **recalculée** chaque fois que le paramètre `N` change. Le calcul utilise l'**algorithme d'Euclide** pour trouver `gcd(N, i)`. | **Garantir une figure à boucle unique.** Sans ce snap, l'utilisateur générerait souvent des formes incomplètes ou disjointes. C'est une contrainte fondamentale pour la cohérence de la forme. |
+| **Polygone (`N`)** | ✅ **Oui** | **Entiers :** `N ∈ {3, 4, 5, ..., 24}` | **Table de `float` pré-calculée.** Simple et efficace. | Permettre des transitions nettes et propres entre des polygones de N côtés (triangle, carré, etc.), comme changer la forme de base d'un oscillateur. |
+| **Polygone Étoilé (`N`)**| ✅ **Oui** | **Entiers :** `N ∈ {5, 6, 7, ..., 24}` | **Table de `float` pré-calculée.** | Changer la "densité" de base de l'étoile de manière contrôlée et musicale. |
+| **Superformula (`m`)** | ✅ **Oui** | **Entiers :** `m ∈ {1, 2, 3, ..., 24}` | **Table de `float` pré-calculée.** | Obtenir des symétries parfaites et un nombre de lobes stable. Crucial pour contrôler la périodicité perçue en mode mono-radius. |
+| **Superellipse (`n`)** | **Optionnel** | **Points d'Intérêt :** `n ∈ {1.0, 2.0, 4.0, 8.0, 16.0}` (échelle log). `n=2` est le cercle. | **Table de `float` pré-calculée.** | Explorer facilement les formes les plus iconiques de la superellipse (diamant, cercle, carré) et leurs transitions. |
+| **Courbe Harmonique (Ratio `α/β`)**| ✅ **Oui** | **Fractions Simples (Farey) :** `r = α/β ∈ {p/q | gcd(p,q)=1, q≤8}`. | **Calcul.** Identique à la méthode pour les courbes de Lissajous. | Rendre les motifs complexes périodiques et stables, créant des timbres harmoniques riches et définis. |
+| **Attracteurs (`σ`, `ρ`...)** | ❌ **Non** | - | - | Non pertinent. Les paramètres des systèmes chaotiques n'ont généralement pas de "points magiques" connus qui bénéficieraient d'un snap. L'exploration est par nature continue. |
+| **Oscillateurs (`μ`, `ε`...)**| ❌ **Non** | - | - | Non pertinent. L'intérêt de ces oscillateurs réside dans le morphing continu de leur cycle limite, pas dans des points discrets. |
+| **Tous les autres paramètres (`γ`, `δ`, `n1`...)**| ❌ **Non** | - | - | Non pertinent. Ces paramètres contrôlent le timbre de manière continue (acuité, spikiness, etc.) et ne bénéficient pas d'un verrouillage sur des valeurs discrètes. |
+
+---
+
+### **Précisions sur les Stratégies de Mise à Jour**
+
+*   **"Table de `float` pré-calculée" :** C'est la méthode à privilégier pour les listes de cibles qui sont **fixes et connues à l'avance**. Le code est simple :
+    ```cpp
+    // Dans Init()
+    std::vector<float> targets = {3.0f, 4.0f, 5.0f, ...};
+    parameter_N.SetSnapTargets(targets);
+    ```
+
+*   **"Calcul" :** Utilisé quand les cibles dépendent d'un autre paramètre (`s` dépend de `N`) ou d'une relation (`α/β`).
+    *   **Pour Lissajous (`α/β`) :** Le module de snap doit être informé des valeurs actuelles de `α` et `β` pour effectuer son calcul. C'est une implémentation un peu plus complexe qui nécessite que les modules de paramètres puissent communiquer ou être mis à jour dans un ordre précis.
+    *   **Pour Polygone Étoilé (`s`) :** Le module du paramètre `s` doit avoir une méthode `UpdateTargets(int N)` qui est appelée par le système chaque fois que le paramètre `N` change.
+        ```cpp
+        // Dans le module du paramètre 's'
+        void UpdateTargets(int N) {
+            std::vector<float> new_targets;
+            for (int i = 2; i <= N - 2; ++i) {
+                if (calculate_gcd(N, i) == 1) { // Algorithme d'Euclide
+                    new_targets.push_back((float)i);
+                }
+            }
+            SetSnapTargets(new_targets);
+        }
+        ```
+
+
+
+

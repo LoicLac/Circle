@@ -1,0 +1,172 @@
+
+
+### **Implémentation du "Jitter" pour les Oscillateurs**
+
+#### **1. Objectif & Principe de Fonctionnement**
+
+L'objectif du Jitter est de briser la perfection et la froideur du signal numérique en introduisant de minuscules fluctuations aléatoires, simulant l'instabilité des circuits analogiques. Cela ajoute du **"grain"**, de l'**épaisseur** et une sensation de **"vie"** au son.
+
+Le principe est d'ajouter une petite quantité de **bruit filtré** à un ou plusieurs paramètres clés de l'oscillateur. Pour les oscillateurs polaires, les cibles idéales sont la phase (`θ`) et le rayon (`r`).
+
+*   **Jitter de Phase :** `θ_final = θ_base + amount * filtered_noise_1`
+    *   Crée une légère modulation de fréquence/phase aléatoire (wow/flutter), rendant la hauteur moins statique.
+*   **Jitter de Rayon :** `r_final = r_base * (1 + amount * filtered_noise_2)`
+    *   Crée une légère modulation d'amplitude aléatoire, rendant le volume et le timbre moins statiques.
+
+---
+
+#### **2. Le Défi Technique : La Qualité du Bruit**
+
+Le défi principal du Jitter n'est pas la performance, mais la **qualité sonore du bruit utilisé**.
+
+*   **Bruit Brut (non-filtré) :** Si on utilise directement un générateur de bruit blanc (comme `rand()`), on injecte des hautes fréquences agressives dans le signal. Le résultat est un son "zippery", crépitant et numérique, ce qui est l'opposé de l'effet "analogique" recherché.
+*   **Bruit Filtré :** La solution est de passer le bruit brut dans un **filtre passe-bas** très prononcé (ex: avec une fréquence de coupure à 10-50 Hz). Cela transforme le bruit agressif en une ondulation lente et douce, beaucoup plus musicale et organique.
+
+---
+
+#### **3. La Solution Pratique sur Daisy : Générateur de Bruit + Filtre 1-Pôle**
+
+L'implémentation est très légère :
+1.  **Générateur de Bruit :** On génère un échantillon de bruit blanc à chaque appel, typiquement dans la plage `[-1, 1]`.
+2.  **Filtre Passe-Bas :** On applique un filtre passe-bas du premier ordre ("leaky integrator") sur le bruit pour le lisser.
+3.  **Application :** On module les paramètres `θ` et `r` avec la sortie du filtre, mise à l'échelle par le paramètre d'intensité (`amount`).
+
+---
+
+#### **4. Le Code : Création d'un `JitterModule`**
+
+Voici une classe C++ propre, réutilisable et optimisée.
+
+**Fichier `jitter_module.h`**
+
+```cpp
+#pragma once
+
+class JitterModule {
+public:
+    JitterModule() {}
+    ~JitterModule() {}
+
+    // Initialise le module avec la Fs et une fréquence de coupure pour le bruit
+    void Init(float sample_rate, float cutoff_hz = 20.0f);
+
+    // Applique le jitter sur les références de rayon et de phase
+    // - radius: Référence sur le rayon à moduler
+    // - theta: Référence sur la phase à moduler
+    // - amount: Intensité du jitter (0 à 1)
+    void Process(float& radius, float& theta, float amount);
+
+private:
+    // Deux états de filtre pour deux sources de bruit indépendantes
+    float lp_state_radius_ = 0.0f;
+    float lp_state_theta_ = 0.0f;
+    
+    float filter_coeff_;
+};```
+
+**Fichier `jitter_module.cpp`**
+
+```cpp
+#include "jitter_module.h"
+#include <cstdlib> // Pour rand()
+#include <cmath>   // Pour M_PI et expf
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+void JitterModule::Init(float sample_rate, float cutoff_hz) {
+    // Initialise le générateur de nombres aléatoires une seule fois
+    // (peut aussi être fait dans le main.cpp)
+    srand(time(NULL));
+
+    // Calcul du coefficient du filtre passe-bas à partir de la fréquence de coupure
+    // C'est une formule standard pour un LPF 1-pôle.
+    filter_coeff_ = 1.0f - expf(-2.0f * M_PI * cutoff_hz / sample_rate);
+}
+
+void JitterModule::Process(float& radius, float& theta, float amount) {
+    // --- Activation Conditionnelle ---
+    // Optimisation cruciale : si pas de jitter, on ne fait rien.
+    if (amount < 0.001f) {
+        return;
+    }
+
+    // --- Génération de deux échantillons de bruit blanc [-1, 1] ---
+    float noise1 = ((float)rand() / RAND_MAX) * 2.0f - 1.0f;
+    float noise2 = ((float)rand() / RAND_MAX) * 2.0f - 1.0f;
+
+    // --- Filtrage du bruit ---
+    lp_state_radius_ += filter_coeff_ * (noise1 - lp_state_radius_);
+    lp_state_theta_ += filter_coeff_ * (noise2 - lp_state_theta_);
+
+    // --- Application du Jitter ---
+    // Le jitter de rayon est multiplicatif (pourcentage)
+    // Le jitter de phase est additif (décalage en radians)
+    // On ajoute un petit facteur de mise à l'échelle pour garder le contrôle fin.
+    const float radius_jitter_scale = 0.5f;
+    const float theta_jitter_scale = 0.1f;
+
+    radius *= (1.0f + amount * lp_state_radius_ * radius_jitter_scale);
+    theta += amount * lp_state_theta_ * theta_jitter_scale;
+}
+```
+
+---
+
+#### **5. Intégration dans un Oscillateur Polaire Complet (Ex: Superellipse)**
+
+L'intégration est simple. Le module s'insère juste après le calcul de base de `r` et `θ`.
+
+```cpp
+#include "jitter_module.h"
+
+// ... dans votre classe d'oscillateur Superellipse
+
+class SuperellipseOsc {
+public:
+    void Init(float sample_rate) {
+        // ...
+        jitter_module_.Init(sample_rate, 30.0f); // Jitter un peu plus rapide
+    }
+    
+    void AudioCallback(float* out, size_t size) {
+        for (size_t i = 0; i < size; ++i) {
+            // --- ÉTAPE 1: NCO Principal ---
+            // 'main_phase_' est notre theta de base
+            main_phase_ += main_phase_inc_;
+            // ... wrap phase ...
+
+            // --- ÉTAPE 2: Calcul du rayon de base ---
+            float n = getParameter(P2_N_LAME);
+            float cos_t = cosf(main_phase_);
+            float sin_t = sinf(main_phase_);
+            float base_radius = powf(powf(fabsf(cos_t), 2.0f/n) + powf(fabsf(sin_t), 2.0f/n), -0.5f);
+
+            // --- ÉTAPE 3: Préparation des variables pour le Jitter ---
+            float final_radius = base_radius;
+            float final_theta = main_phase_;
+            
+            // --- ÉTAPE 4: Application du Jitter (si actif) ---
+            float jitter_amount = getParameter(P7_JITTER_AMOUNT);
+            jitter_module_.Process(final_radius, final_theta, jitter_amount);
+            
+            // --- ÉTAPE 5: Conversion en Cartésien avec les valeurs "jittered" ---
+            float x = final_radius * cosf(final_theta);
+            float y = final_radius * sinf(final_theta);
+
+            // --- ÉTAPE 6: Projection, etc. ---
+            // ...
+            out[i*2] = x;
+            out[i*2+1] = y;
+        }
+    }
+
+private:
+    float main_phase_;
+    float main_phase_inc_;
+    JitterModule jitter_module_;
+};
+```
+
+Ce guide vous fournit une implémentation du Jitter qui est à la fois **légère en CPU**, **facile à intégrer** et **soniquement de haute qualité** grâce à l'utilisation cruciale du filtrage de bruit.

@@ -1,0 +1,44 @@
+{
+  "build": {
+    "core": "arduino",
+    "cpu": "cortex-m7",
+    "extra_flags": "-DSTM32H750xx -DSTM32H750IB -DSTM32H7xx",
+    "f_cpu": "480000000L",
+    "hwids": [
+      [
+        "0x0483",
+        "0xDF11"
+      ]
+    ],
+    "mcu": "stm32h750ibkx",
+    "product_line": "STM32H750xx",
+    "variant": "DAISY_SEED"
+  },
+  "debug": {
+    "default_tools": [
+      "stlink"
+    ],
+    "jlink_device": "STM32H750IB",
+    "openocd_target": "stm32h7x",
+    "svd_path": "STM32H750x.svd"
+  },
+  "frameworks": [
+    "arduino",
+    "stm32cube"
+  ],
+  "name": "Daisy Seed",
+  "upload": {
+    "maximum_ram_size": 524288,
+    "maximum_size": 131072,
+    "protocol": "dfu",
+    "protocols": [
+      "stlink",
+      "dfu",
+      "jlink",
+      "blackmagic"
+    ]
+  },
+  "url": "https://electro-smith.github.io/Daisy/",
+  "vendor": "Electro-Smith"
+}
+
