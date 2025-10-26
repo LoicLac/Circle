@@ -81,17 +81,17 @@
 // C11 = 33488 Hz  (Ultrasonic)
 // C13 = 133952 Hz (Extreme ultrasonic)
 #ifndef FROT_MIN_OCTAVE
-#define FROT_MIN_OCTAVE 1  // C3 = 130.81 Hz
+#define FROT_MIN_OCTAVE 2  // C3 = 130.81 Hz
 #endif
 
 #ifndef FROT_MAX_OCTAVE
-#define FROT_MAX_OCTAVE 15  // C13 = 133,952 Hz (10 octaves total)
+#define FROT_MAX_OCTAVE 13  // C13 = 133,952 Hz (10 octaves total)
 #endif
 
 // Output gain range (P8 control)
 // Controls master volume scaling
 #ifndef MIN_OUTPUT_GAIN
-#define MIN_OUTPUT_GAIN 0.4f  // 10% minimum
+#define MIN_OUTPUT_GAIN 0.2f  // 10% minimum
 #endif
 
 #ifndef MAX_OUTPUT_GAIN
@@ -130,7 +130,7 @@
 // More folds = more complex harmonic content
 // Range: 1 to 5
 #ifndef WAVEFOLDER_NUM_FOLDS
-#define WAVEFOLDER_NUM_FOLDS 6  // Default: 3 folds
+#define WAVEFOLDER_NUM_FOLDS 4  // Default: 3 folds
 #endif
 
 // Wavefolder smoothness (Smooth wavefolder only)
