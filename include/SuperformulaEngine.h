@@ -8,7 +8,7 @@
 // Parameter definitions for Superformula Engine (P2-P8)
 static const ParameterDef SUPERFORMULA_PARAMS[7] = {
     {"M Petals",    1.0f,  24.0f, 1.0f,  ParamScale::LINEAR, ""},
-    {"Aspect XY",   0.25f, 4.0f,  1.0f,  ParamScale::EXPONENTIAL_CENTERED, ""},
+    {"XY Balance",  0.1f,  10.0f, 1.0f,  ParamScale::EXPONENTIAL_CENTERED, ""},
     {"N1",          0.3f,  16.0f, 1.0f,  ParamScale::LOG_FROM_MIN, ""},
     {"N2",          0.3f,  16.0f, 1.0f,  ParamScale::LOG_FROM_MIN, ""},
     {"N3",          0.3f,  16.0f, 1.0f,  ParamScale::LOG_FROM_MIN, ""},
@@ -19,7 +19,7 @@ static const ParameterDef SUPERFORMULA_PARAMS[7] = {
 // Superformula Engine (Gielis)
 // P1: frot (0.1-400 Hz)
 // P2: m petals (1-24)
-// P3: Aspect XY (0.25-4)
+// P3: XY Balance (0.1-10)
 // P4: n1 (0.3-16, log)
 // P5: n2 (0.3-16, log)
 // P6: n3 (0.3-16, log)
@@ -33,7 +33,7 @@ public:
         visual_phase_ = 0.0f;
         
         m_petals_ = m_petals_target_ = 1.0f;
-        aspect_xy_ = aspect_xy_target_ = 1.0f;
+        xy_balance_ = xy_balance_target_ = 1.0f;
         n1_ = n1_target_ = 1.0f;
         n2_ = n2_target_ = 1.0f;
         n3_ = n3_target_ = 1.0f;
@@ -67,8 +67,11 @@ public:
         point.x = r * cosf(phase);
         point.y = r * sinf(phase);
         
-        // Pure aspect scaling - no normalization
-        point.x *= aspect_xy_;
+        // Apply XY Balance
+        float x_scale = sqrtf(xy_balance_);
+        float y_scale = 1.0f / x_scale;
+        point.x *= x_scale;
+        point.y *= y_scale;
         
         return point;
     }
@@ -81,7 +84,7 @@ public:
     void SetParameter(uint8_t index, float mapped_value) override {
         switch(index) {
             case 1: m_petals_target_ = mapped_value; break;
-            case 2: aspect_xy_target_ = mapped_value; break;
+            case 2: xy_balance_target_ = mapped_value; break;
             case 3: n1_target_ = mapped_value; break;
             case 4: n2_target_ = mapped_value; break;
             case 5: n3_target_ = mapped_value; break;
@@ -94,7 +97,7 @@ protected:
     void SmoothParameters() override {
         DSPEngine::SmoothParameters();
         m_petals_ += (m_petals_target_ - m_petals_) * PARAM_SMOOTH_COEFF;
-        aspect_xy_ += (aspect_xy_target_ - aspect_xy_) * PARAM_SMOOTH_COEFF;
+        xy_balance_ += (xy_balance_target_ - xy_balance_) * PARAM_SMOOTH_COEFF;
         n1_ += (n1_target_ - n1_) * PARAM_SMOOTH_COEFF;
         n2_ += (n2_target_ - n2_) * PARAM_SMOOTH_COEFF;
         n3_ += (n3_target_ - n3_) * PARAM_SMOOTH_COEFF;
@@ -104,7 +107,7 @@ protected:
 
 private:
     volatile float m_petals_ = 1.0f;
-    volatile float aspect_xy_ = 1.0f;
+    volatile float xy_balance_ = 1.0f;
     volatile float n1_ = 1.0f;
     volatile float n2_ = 1.0f;
     volatile float n3_ = 1.0f;
@@ -112,7 +115,7 @@ private:
     volatile float b_ = 1.0f;
     
     volatile float m_petals_target_ = 1.0f;
-    volatile float aspect_xy_target_ = 1.0f;
+    volatile float xy_balance_target_ = 1.0f;
     volatile float n1_target_ = 1.0f;
     volatile float n2_target_ = 1.0f;
     volatile float n3_target_ = 1.0f;

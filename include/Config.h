@@ -12,13 +12,6 @@
 // 1. PERFORMANCE SETTINGS
 // ==============================================================================
 
-// Oversampling (2x audio processing for anti-aliasing)
-// 0 = Disabled (saves ~40% CPU)
-// 1 = Enabled (2x oversampling, better audio quality)
-#ifndef ENABLE_OVERSAMPLING
-#define ENABLE_OVERSAMPLING 1
-#endif
-
 // Parameter smoothing coefficient (audio rate)
 // Lower = smoother but slower response
 // Higher = faster response but potential zipper noise
@@ -85,13 +78,13 @@
 #endif
 
 #ifndef FROT_MAX_OCTAVE
-#define FROT_MAX_OCTAVE 13  // C13 = 133,952 Hz (10 octaves total)
+#define FROT_MAX_OCTAVE 11  // C13 = 133,952 Hz (10 octaves total)
 #endif
 
 // Output gain range (P8 control)
 // Controls master volume scaling
 #ifndef MIN_OUTPUT_GAIN
-#define MIN_OUTPUT_GAIN 0.2f  // 10% minimum
+#define MIN_OUTPUT_GAIN 0.1f  // 10% minimum
 #endif
 
 #ifndef MAX_OUTPUT_GAIN
@@ -116,21 +109,21 @@
 // Higher = more aggressive folding, more harmonics
 // Range: 1.0 to 5.0 (typical: 1.3 to 2.0)
 #ifndef WAVEFOLDER_DRIVE
-#define WAVEFOLDER_DRIVE 2.0f  // Simple: 1.5, Smooth: 1.3, Sine: 2.0
+#define WAVEFOLDER_DRIVE 3.0f  // Simple: 1.5, Smooth: 1.3, Sine: 2.0
 #endif
 
 // Wavefolder threshold (where folding begins)
 // Lower = earlier/more folding, Higher = later/less folding
 // Range: 0.3 to 1.0
 #ifndef WAVEFOLDER_THRESHOLD
-#define WAVEFOLDER_THRESHOLD 0.95f  // Simple/Smooth: 0.65-0.7, not used for Sine
+#define WAVEFOLDER_THRESHOLD 0.9f  // Simple/Smooth: 0.65-0.7, not used for Sine
 #endif
 
 // Number of folds (Simple wavefolder only)
 // More folds = more complex harmonic content
 // Range: 1 to 5
 #ifndef WAVEFOLDER_NUM_FOLDS
-#define WAVEFOLDER_NUM_FOLDS 4  // Default: 3 folds
+#define WAVEFOLDER_NUM_FOLDS 2  // Default: 3 folds
 #endif
 
 // Wavefolder smoothness (Smooth wavefolder only)
@@ -202,10 +195,16 @@
 // ==============================================================================
 
 // DC blocking filter frequency (highpass)
-#define DC_BLOCK_FREQ_HZ 20.0f  // 5 Hz (removes DC drift)
+// Sets the -3dB cutoff point for the highpass filter on the audio output.
+// Useful values:
+// 1.0f  - Preserves very low bass, minimal impact.
+// 5.0f  - Standard for removing DC offset without affecting bass.
+// 10.0f - Gentle bass roll-off, useful for cleaning up muddy mixes.
+// 20.0f - Audible bass cut, can be used as a creative effect.
+#define DC_BLOCK_FREQ_HZ 5.0f  // Current setting (removes DC drift and some sub-bass)
 
 // Haas effect configuration (Mono Radius stereo width)
-#define HAAS_MAX_DELAY_MS 20  // Maximum delay: 20ms
+#define HAAS_MAX_DELAY_MS 40  // Maximum delay: 20ms
 #define HAAS_BUFFER_SIZE 1920  // 20ms at 96 kHz
 
 // Button debounce time
@@ -219,7 +218,7 @@
 // ==============================================================================
 
 // Number of engines available
-#define NUM_ENGINES 5
+#define NUM_ENGINES 4
 
 // Number of output modes (sonifier × saturation combinations)
 #define NUM_OUTPUT_MODES 6  // 2 sonifiers × 3 saturations
@@ -231,67 +230,6 @@
 // SPI protocol version
 #define PLOTTER_PROTOCOL_VERSION 4
 
-// ==============================================================================
-// 10. PRESETS & QUICK CONFIGS
-// ==============================================================================
-
-// Uncomment ONE preset below to quickly configure the system
-// Or leave all commented to use the individual settings above
-
-// --- BASS/SUB-BASS PRESET ---
-// #define PRESET_BASS
-#ifdef PRESET_BASS
-    #undef FROT_MIN_OCTAVE
-    #undef FROT_MAX_OCTAVE
-    #undef VISUAL_SLOWDOWN_FACTOR
-    #define FROT_MIN_OCTAVE 0      // C0 = 16.35 Hz
-    #define FROT_MAX_OCTAVE 5      // C5 = 523.25 Hz
-    #define VISUAL_SLOWDOWN_FACTOR 20  // Slower for deep bass visualization
-#endif
-
-// --- MUSICAL/MELODIC PRESET ---
-// #define PRESET_MUSICAL
-#ifdef PRESET_MUSICAL
-    #undef FROT_MIN_OCTAVE
-    #undef FROT_MAX_OCTAVE
-    #undef WAVEFOLDER_QUALITY
-    #define FROT_MIN_OCTAVE 2      // C2 = 65.41 Hz
-    #define FROT_MAX_OCTAVE 8      // C8 = 4186 Hz
-    #define WAVEFOLDER_QUALITY 1   // Smooth, musical
-#endif
-
-// --- HIGH FREQUENCY/ULTRASONIC PRESET ---
-// #define PRESET_ULTRASONIC
-#ifdef PRESET_ULTRASONIC
-    #undef FROT_MIN_OCTAVE
-    #undef FROT_MAX_OCTAVE
-    #undef VISUAL_SLOWDOWN_FACTOR
-    #define FROT_MIN_OCTAVE 5      // C5 = 523.25 Hz
-    #define FROT_MAX_OCTAVE 11     // C11 = 33,488 Hz
-    #define VISUAL_SLOWDOWN_FACTOR 5  // Faster for high freq
-#endif
-
-// --- PERFORMANCE/LOW CPU PRESET ---
-// #define PRESET_PERFORMANCE
-#ifdef PRESET_PERFORMANCE
-    #undef ENABLE_OVERSAMPLING
-    #undef SPI_SEND_INTERVAL_US
-    #undef WAVEFOLDER_QUALITY
-    #define ENABLE_OVERSAMPLING 0      // Disable oversampling
-    #define SPI_SEND_INTERVAL_US 1000  // 1 kHz (slower SPI)
-    #define WAVEFOLDER_QUALITY 0       // Fast wavefolder
-#endif
-
-// --- HIGH QUALITY/MAX QUALITY PRESET ---
-// #define PRESET_HIGH_QUALITY
-#ifdef PRESET_HIGH_QUALITY
-    #undef ENABLE_OVERSAMPLING
-    #undef WAVEFOLDER_QUALITY
-    #undef PARAM_SMOOTH_COEFF
-    #define ENABLE_OVERSAMPLING 1      // Enable oversampling
-    #define WAVEFOLDER_QUALITY 2       // Analog-style wavefolder
-    #define PARAM_SMOOTH_COEFF 0.0005f // Extra smooth
-#endif
 
 // ==============================================================================
 // 11. CALCULATED VALUES (DO NOT EDIT)

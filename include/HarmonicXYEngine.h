@@ -1,11 +1,12 @@
 #pragma once
 #include "DSPEngine.h"
 #include "ParameterMap.h"
+#include <math.h>
 
 // Parameter definitions for Harmonic XY Engine (P2-P8)
 static const ParameterDef HARMONIC_PARAMS[7] = {
     {"Alpha",      1.0f,   16.0f,  1.0f,  ParamScale::LINEAR, ""},
-    {"Aspect XY",  0.25f,  4.0f,   1.0f,  ParamScale::EXPONENTIAL_CENTERED, ""},
+    {"XY Balance", 0.1f,   10.0f,  1.0f,  ParamScale::EXPONENTIAL_CENTERED, ""},
     {"Beta",       1.0f,   16.0f,  1.0f,  ParamScale::LINEAR, ""},
     {"A2/A1",      0.0f,   1.0f,   0.0f,  ParamScale::LINEAR, ""},
     {"B2/B1",      0.0f,   1.0f,   0.0f,  ParamScale::LINEAR, ""},
@@ -16,7 +17,7 @@ static const ParameterDef HARMONIC_PARAMS[7] = {
 // Harmonic XY Engine
 // P1: frot (0.1-400 Hz)
 // P2: alpha (1-16)
-// P3: Aspect XY (0.25-4)
+// P3: XY Balance (0.1-10)
 // P4: beta (1-16)
 // P5: A2/A1 (0-1)
 // P6: B2/B1 (0-1)
@@ -32,7 +33,7 @@ public:
         // Initialize both current and target parameters
         alpha_ = alpha_target_ = 1.0f;
         beta_ = beta_target_ = 1.0f;
-        aspect_xy_ = aspect_xy_target_ = 1.0f;
+        xy_balance_ = xy_balance_target_ = 1.0f;
         a2_a1_ = a2_a1_target_ = 0.0f;
         b2_b1_ = b2_b1_target_ = 0.0f;
         phi_diff_ = phi_diff_target_ = 0.0f;
@@ -59,8 +60,11 @@ public:
         point.x = (amp_x1 * sinf(alpha_ * phase) + amp_x2 * sinf(2.0f * alpha_ * phase + phi_diff_)) * norm_factor;
         point.y = (amp_y1 * sinf(beta_ * phase) + amp_y2 * sinf(2.0f * beta_ * phase)) * norm_factor;
         
-        // Pure aspect scaling - no max_extent normalization
-        point.x *= aspect_xy_;
+        // Apply XY Balance
+        float x_scale = sqrtf(xy_balance_);
+        float y_scale = 1.0f / x_scale;
+        point.x *= x_scale;
+        point.y *= y_scale;
         
         return point;
     }
@@ -73,7 +77,7 @@ public:
     void SetParameter(uint8_t index, float mapped_value) override {
         switch(index) {
             case 1: alpha_target_ = mapped_value; break;
-            case 2: aspect_xy_target_ = mapped_value; break;
+            case 2: xy_balance_target_ = mapped_value; break;
             case 3: beta_target_ = mapped_value; break;
             case 4: a2_a1_target_ = mapped_value; break;
             case 5: b2_b1_target_ = mapped_value; break;
@@ -87,7 +91,7 @@ protected:
         DSPEngine::SmoothParameters();
         alpha_ += (alpha_target_ - alpha_) * PARAM_SMOOTH_COEFF;
         beta_ += (beta_target_ - beta_) * PARAM_SMOOTH_COEFF;
-        aspect_xy_ += (aspect_xy_target_ - aspect_xy_) * PARAM_SMOOTH_COEFF;
+        xy_balance_ += (xy_balance_target_ - xy_balance_) * PARAM_SMOOTH_COEFF;
         a2_a1_ += (a2_a1_target_ - a2_a1_) * PARAM_SMOOTH_COEFF;
         b2_b1_ += (b2_b1_target_ - b2_b1_) * PARAM_SMOOTH_COEFF;
         phi_diff_ += (phi_diff_target_ - phi_diff_) * PARAM_SMOOTH_COEFF;
@@ -96,14 +100,14 @@ protected:
 private:
     volatile float alpha_ = 1.0f;
     volatile float beta_ = 1.0f;
-    volatile float aspect_xy_ = 1.0f;
+    volatile float xy_balance_ = 1.0f;
     volatile float a2_a1_ = 0.0f;
     volatile float b2_b1_ = 0.0f;
     volatile float phi_diff_ = 0.0f;
     
     volatile float alpha_target_ = 1.0f;
     volatile float beta_target_ = 1.0f;
-    volatile float aspect_xy_target_ = 1.0f;
+    volatile float xy_balance_target_ = 1.0f;
     volatile float a2_a1_target_ = 0.0f;
     volatile float b2_b1_target_ = 0.0f;
     volatile float phi_diff_target_ = 0.0f;

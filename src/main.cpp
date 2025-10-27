@@ -9,7 +9,6 @@
 // Engine includes
 #include "DSPEngine.h"
 #include "ParameterMap.h"
-#include "LissajousEngine.h"
 #include "HarmonicXYEngine.h"
 #include "RosePolarEngine.h"
 #include "TrochoideEngine.h"
@@ -31,22 +30,20 @@ const unsigned long SEND_INTERVAL_US = SPI_SEND_INTERVAL_US;
 // ENGINE INSTANCES
 // ============================================================================
 
-LissajousEngine lissajous_engine;
 HarmonicXYEngine harmonic_engine;
 RosePolarEngine rose_engine;
 TrochoideEngine trochoid_engine;
 SuperformulaEngine superformula_engine;
 
-// Array of engine pointers (5 engines)
-DSPEngine* engines[5] = {
-    &lissajous_engine,      // 0: Lissajous
-    &harmonic_engine,       // 1: Harmonic XY
-    &rose_engine,           // 2: Rose Polar
-    &trochoid_engine,       // 3: Trochoid
-    &superformula_engine    // 4: Superformula
+// Array of engine pointers (4 engines)
+DSPEngine* engines[4] = {
+    &harmonic_engine,       // 0: Harmonic XY
+    &rose_engine,           // 1: Rose Polar
+    &trochoid_engine,       // 2: Trochoid
+    &superformula_engine    // 3: Superformula
 };
 
-DSPEngine* current_engine = &lissajous_engine;
+DSPEngine* current_engine = &harmonic_engine;
 uint8_t current_engine_index = 0;
 
 // ============================================================================
@@ -302,12 +299,12 @@ void setup() {
     analogReadResolution(12);  // Ensure full 12-bit range (0-4095)
     
     // Initialize all engines with 96 kHz for audio processing
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 4; i++) {
         engines[i]->Init(96000.0f);  // 96 kHz for audio callback
     }
     
     // Initialize encoders with correct wrap limits
-    encoder_engine.Init(ENCODER_1_PIN_A, ENCODER_1_PIN_B, 5);     // 5 engines (0-4)
+    encoder_engine.Init(ENCODER_1_PIN_A, ENCODER_1_PIN_B, 4);     // 4 engines (0-3)
     encoder_sonifier.Init(ENCODER_2_PIN_A, ENCODER_2_PIN_B, 6);   // 6 output modes (0-5)
     
     // Initialize input controller
