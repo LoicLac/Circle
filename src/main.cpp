@@ -10,6 +10,8 @@
 #include "DSPEngine.h"
 #include "ParameterMap.h"
 #include "HarmonicXYEngine.h"
+#include "EFSEngine.h"
+#include "SuperformulaCascadeEngine.h"
 #include "RosePolarEngine.h"
 #include "TrochoideEngine.h"
 #include "SuperformulaEngine.h"
@@ -31,16 +33,20 @@ const unsigned long SEND_INTERVAL_US = SPI_SEND_INTERVAL_US;
 // ============================================================================
 
 HarmonicXYEngine harmonic_engine;
+EFSEngine efs_engine;
+SuperformulaCascadeEngine superformula_cascade_engine;
 RosePolarEngine rose_engine;
 TrochoideEngine trochoid_engine;
 SuperformulaEngine superformula_engine;
 
-// Array of engine pointers (4 engines)
-DSPEngine* engines[4] = {
-    &harmonic_engine,       // 0: Harmonic XY
-    &rose_engine,           // 1: Rose Polar
-    &trochoid_engine,       // 2: Trochoid
-    &superformula_engine    // 3: Superformula
+// Array of engine pointers (NUM_ENGINES defined in Config.h)
+DSPEngine* engines[NUM_ENGINES] = {
+    &harmonic_engine,               // 0: Harmonic XY
+    &efs_engine,                    // 1: Elliptic Fourier Series
+    &superformula_cascade_engine,   // 2: Superformula Cascade
+    &rose_engine,                   // 3: Rose Polar
+    &trochoid_engine,               // 4: Trochoid
+    &superformula_engine            // 5: Superformula (classic)
 };
 
 DSPEngine* current_engine = &harmonic_engine;
@@ -299,12 +305,12 @@ void setup() {
     analogReadResolution(12);  // Ensure full 12-bit range (0-4095)
     
     // Initialize all engines with 96 kHz for audio processing
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < NUM_ENGINES; i++) {
         engines[i]->Init(96000.0f);  // 96 kHz for audio callback
     }
     
     // Initialize encoders with correct wrap limits
-    encoder_engine.Init(ENCODER_1_PIN_A, ENCODER_1_PIN_B, 4);     // 4 engines (0-3)
+    encoder_engine.Init(ENCODER_1_PIN_A, ENCODER_1_PIN_B, NUM_ENGINES);     // Engine selector
     encoder_sonifier.Init(ENCODER_2_PIN_A, ENCODER_2_PIN_B, 6);   // 6 output modes (0-5)
     
     // Initialize input controller

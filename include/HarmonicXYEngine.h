@@ -5,24 +5,24 @@
 
 // Parameter definitions for Harmonic XY Engine (P2-P8)
 static const ParameterDef HARMONIC_PARAMS[7] = {
-    {"Alpha",      1.0f,   16.0f,  1.0f,  ParamScale::LINEAR, ""},
     {"XY Balance", 0.1f,   10.0f,  1.0f,  ParamScale::EXPONENTIAL_CENTERED, ""},
+    {"Alpha",      1.0f,   16.0f,  1.0f,  ParamScale::LINEAR, ""},
     {"Beta",       1.0f,   16.0f,  1.0f,  ParamScale::LINEAR, ""},
     {"A2/A1",      0.0f,   1.0f,   0.0f,  ParamScale::LINEAR, ""},
     {"B2/B1",      0.0f,   1.0f,   0.0f,  ParamScale::LINEAR, ""},
     {"Phi Diff",   0.0f,   2*M_PI, 0.0f,  ParamScale::LINEAR, "rad"},
-    {"Detune",     0.0f,   1.0f,   0.0f,  ParamScale::LINEAR, ""}
+    {"Gain",       0.0f,   1.0f,   0.5f,  ParamScale::LINEAR, ""}
 };
 
-// Harmonic XY Engine
-// P1: frot (0.1-400 Hz)
-// P2: alpha (1-16)
-// P3: XY Balance (0.1-10)
-// P4: beta (1-16)
-// P5: A2/A1 (0-1)
-// P6: B2/B1 (0-1)
-// P7: phi_x - phi_y (0-2PI)
-// P8: detune or tangential mix
+// Parameter slots
+// P1: Frequency
+// P2: XY Balance (mapped)
+// P3: Alpha (mapped)
+// P4: Beta (mapped)
+// P5: A2/A1 (mapped)
+// P6: B2/B1 (mapped)
+// P7: Phi Diff (mapped)
+// P8: Gain (handled globally)
 class HarmonicXYEngine : public DSPEngine {
 public:
     void Init(float sample_rate) override {
@@ -31,14 +31,15 @@ public:
         visual_phase_ = 0.0f;
         
         // Initialize both current and target parameters
+        xy_balance_ = xy_balance_target_ = 1.0f;
         alpha_ = alpha_target_ = 1.0f;
         beta_ = beta_target_ = 1.0f;
-        xy_balance_ = xy_balance_target_ = 1.0f;
         a2_a1_ = a2_a1_target_ = 0.0f;
         b2_b1_ = b2_b1_target_ = 0.0f;
         phi_diff_ = phi_diff_target_ = 0.0f;
         
         UpdatePhaseIncrements();
+        ConfigureNormalizers();
     }
     
     const ParameterDef* GetParameterDefs() const override { return HARMONIC_PARAMS; }
@@ -75,23 +76,23 @@ public:
     }
     
     void SetParameter(uint8_t index, float mapped_value) override {
-        switch(index) {
-            case 1: alpha_target_ = mapped_value; break;
-            case 2: xy_balance_target_ = mapped_value; break;
+        switch (index) {
+            case 1: xy_balance_target_ = mapped_value; break;
+            case 2: alpha_target_ = mapped_value; break;
             case 3: beta_target_ = mapped_value; break;
             case 4: a2_a1_target_ = mapped_value; break;
             case 5: b2_b1_target_ = mapped_value; break;
             case 6: phi_diff_target_ = mapped_value; break;
-            case 7: /* detune - not used */ break;
+            case 7: /* gain handled globally */ break;
         }
     }
 
 protected:
     void SmoothParameters() override {
         DSPEngine::SmoothParameters();
+        xy_balance_ += (xy_balance_target_ - xy_balance_) * PARAM_SMOOTH_COEFF;
         alpha_ += (alpha_target_ - alpha_) * PARAM_SMOOTH_COEFF;
         beta_ += (beta_target_ - beta_) * PARAM_SMOOTH_COEFF;
-        xy_balance_ += (xy_balance_target_ - xy_balance_) * PARAM_SMOOTH_COEFF;
         a2_a1_ += (a2_a1_target_ - a2_a1_) * PARAM_SMOOTH_COEFF;
         b2_b1_ += (b2_b1_target_ - b2_b1_) * PARAM_SMOOTH_COEFF;
         phi_diff_ += (phi_diff_target_ - phi_diff_) * PARAM_SMOOTH_COEFF;
@@ -112,4 +113,3 @@ private:
     volatile float b2_b1_target_ = 0.0f;
     volatile float phi_diff_target_ = 0.0f;
 };
-

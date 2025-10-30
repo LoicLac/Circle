@@ -1,249 +1,215 @@
-// ==============================================================================
+// ============================================================================
 // CIRCLE PROJECT - SYSTEM CONFIGURATION
-// ==============================================================================
-// Single source of truth for all system parameters
-// Edit this file to configure performance, visual, audio, and processing settings
-// ==============================================================================
+// Comments state the practical range and what happens when moving the value.
+// ============================================================================
 
 #pragma once
 #include <cstdint>
 
-// ==============================================================================
-// 1. PERFORMANCE SETTINGS
-// ==============================================================================
+// ============================================================================
+// DSP CORE
+// ============================================================================
 
-// Parameter smoothing coefficient (audio rate)
-// Lower = smoother but slower response
-// Higher = faster response but potential zipper noise
-// Range: 0.0001 to 0.01
+// Audio parameter smoothing (0.0001–0.01). Lower → slower, smoother moves; higher → quicker response, more zipper risk.
 #ifndef PARAM_SMOOTH_COEFF
-#define PARAM_SMOOTH_COEFF 0.001f  // ~1ms smoothing at 96kHz
+#define PARAM_SMOOTH_COEFF 0.001f
 #endif
 
-// Superformula safety clamping
-// 0 = Pure math (may produce extreme values)
-// 1 = Safety clamp (0.01-5.0 range, prevents instability)
+// Master normaliser enabled at boot (1 = keep audio/visual near target, 0 = raw engine levels).
+#ifndef DSP_NORMALIZER_ENABLE_DEFAULT
+#define DSP_NORMALIZER_ENABLE_DEFAULT 1
+#endif
+
+// Normaliser fast window in milliseconds. Lower → catches peaks instantly, can shimmer; higher → slower but calmer.
+#ifndef DSP_NORMALIZER_FAST_MS
+#define DSP_NORMALIZER_FAST_MS 2.0f
+#endif
+
+// Normaliser slow window in milliseconds. Lower → gain follows target quickly; higher → smoother long-term glide.
+#ifndef DSP_NORMALIZER_SLOW_MS
+#define DSP_NORMALIZER_SLOW_MS 10.0f
+#endif
+
+// Minimum gain clamp. Raise to keep minimum loudness, lower to allow deeper drops.
+#ifndef DSP_NORMALIZER_MIN_GAIN
+#define DSP_NORMALIZER_MIN_GAIN 0.3f
+#endif
+
+// Maximum gain boost. Raise to let quiet shapes come up, lower to keep makeup gain subtle.
+#ifndef DSP_NORMALIZER_MAX_GAIN
+#define DSP_NORMALIZER_MAX_GAIN 8.0f
+#endif
+
+// Normaliser RMS target (0–1). Lower → more headroom, quieter average; higher → hotter output.
+#ifndef DSP_NORMALIZER_TARGET
+#define DSP_NORMALIZER_TARGET 0.5f
+#endif
+
+// Ratio when above target. Larger value clamps harder; smaller value lets peaks through.
+#ifndef DSP_NORMALIZER_RATIO_ABOVE
+#define DSP_NORMALIZER_RATIO_ABOVE 2.0f
+#endif
+
+// Ratio when below target. Larger value boosts faster; zero disables upward action.
+#ifndef DSP_NORMALIZER_RATIO_BELOW
+#define DSP_NORMALIZER_RATIO_BELOW 2.0f
+#endif
+
+// Trochoid auto-normalisation (1 = pre-scale curve to ≈±1, 0 = raw math which can be very hot).
+#ifndef TROCHOIDE_AUTONORM_ENABLE
+#define TROCHOIDE_AUTONORM_ENABLE 0
+#endif
+
+// Optional clamp inside Superformula (1 = keep radius in safe band, 0 = unleash full range).
 #ifndef ENABLE_SUPERFORMULA_CLAMP
 #define ENABLE_SUPERFORMULA_CLAMP 0
 #endif
 
-// ==============================================================================
-// 2. VISUAL / SPI OUTPUT SETTINGS
-// ==============================================================================
+// ============================================================================
+// VISUAL / SPI
+// ============================================================================
 
-// Visual slowdown factor (how much slower visual is than audio)
-// Higher = slower, clearer shape visualization
-// Lower = faster, more audio-like movement
-// Range: 1 to 1000
+// Visual slowdown factor (1–1000). Lower → visuals track audio speed; higher → slower, clearer plotter trace.
 #ifndef VISUAL_SLOWDOWN_FACTOR
-#define VISUAL_SLOWDOWN_FACTOR 10  // Visual runs 10x slower than audio
+#define VISUAL_SLOWDOWN_FACTOR 5
 #endif
 
-// SPI packet transmission rate (microseconds)
-// 1000µs = 1kHz, 500µs = 2kHz, 250µs = 4kHz, 125µs = 8kHz
-// Lower = faster updates, more CPU usage
-// Higher = slower updates, less CPU usage
+// SPI send interval in microseconds. Lower → faster updates, higher CPU; higher → lighter load, less temporal detail.
 #ifndef SPI_SEND_INTERVAL_US
-#define SPI_SEND_INTERVAL_US 125  // 8 kHz default
+#define SPI_SEND_INTERVAL_US 250
 #endif
 
-// SPI output source mode (default at startup)
-// 0 = Visual mode (ProcessVisual, slow clear shapes)
-// 1 = DAC Monitor mode (samples actual DAC output)
+// Default SPI source (0 = visual path, 1 = monitor DAC output).
 #ifndef SPI_MONITOR_DAC_OUTPUT
-#define SPI_MONITOR_DAC_OUTPUT 0  // Default: monitor DAC
+#define SPI_MONITOR_DAC_OUTPUT 0
 #endif
 
-// ==============================================================================
-// 3. AUDIO / FREQUENCY RANGE SETTINGS
-// ==============================================================================
+// ============================================================================
+// AUDIO RANGE & OUTPUT
+// ============================================================================
 
-// frot frequency range (octave notation)
-// MIN_OCTAVE: Starting octave (C1=1, C0=0, C-1=-1)
-// MAX_OCTAVE: Ending octave (C9=9, C11=11, C13=13)
-// Total range = MAX - MIN octaves
-//
-// Octave reference:
-// C-1 = 8.18 Hz   (LFO rate)
-// C0  = 16.35 Hz  (Sub-bass)
-// C1  = 32.70 Hz  (Bass)
-// C3  = 130.81 Hz (Low-mid)
-// C5  = 523.25 Hz (High)
-// C7  = 2093 Hz   (Treble)
-// C9  = 8372 Hz   (Near ultrasonic)
-// C11 = 33488 Hz  (Ultrasonic)
-// C13 = 133952 Hz (Extreme ultrasonic)
+// Lowest octave for FROT (C-1..C13). Lowering extends into sub-audio LFO rates.
 #ifndef FROT_MIN_OCTAVE
-#define FROT_MIN_OCTAVE 2  // C3 = 130.81 Hz
+#define FROT_MIN_OCTAVE 1
 #endif
 
+// Highest octave for FROT (C-1..C13). Raising adds top end but taxes bandwidth/headroom.
 #ifndef FROT_MAX_OCTAVE
-#define FROT_MAX_OCTAVE 11  // C13 = 133,952 Hz (10 octaves total)
+#define FROT_MAX_OCTAVE 11
 #endif
 
-// Output gain range (P8 control)
-// Controls master volume scaling
+// Output gain knob range (mapped to P8). Lower MIN → quieter floor; higher MAX → more post-normaliser drive.
 #ifndef MIN_OUTPUT_GAIN
-#define MIN_OUTPUT_GAIN 0.1f  // 10% minimum
+#define MIN_OUTPUT_GAIN 0.2f
 #endif
 
 #ifndef MAX_OUTPUT_GAIN
-#define MAX_OUTPUT_GAIN 10.0f  // 500% maximum
+#define MAX_OUTPUT_GAIN 4.0f
 #endif
 
-// ==============================================================================
-// 4. AUDIO PROCESSING / EFFECTS SETTINGS
-// ==============================================================================
+// ============================================================================
+// SHAPING / EFFECTS
+// ============================================================================
 
-// Wavefolder quality (saturation mode 2)
-// 0 = Simple/Fast (hard folds, CPU-efficient, aggressive)
-// 1 = Smooth (softened transitions, balanced, musical)
-// 2 = Sinusoidal (analog-style, warmest, complex harmonics)
+// Wavefolder quality (0 simple, 1 smooth, 2 sinusoidal). Lower → brighter/edgier; higher → warmer/softer.
 #ifndef WAVEFOLDER_QUALITY
-#define WAVEFOLDER_QUALITY 2  // Default: analog-style
+#define WAVEFOLDER_QUALITY 0
 #endif
 
-// --- Wavefolder Parameters (Fine-tuning) ---
-
-// Wavefolder input drive/gain (how hard signal is driven into folding)
-// Higher = more aggressive folding, more harmonics
-// Range: 1.0 to 5.0 (typical: 1.3 to 2.0)
+// Wavefolder drive (1.0–5.0). Lower → gentle saturation; higher → dense harmonic spray.
 #ifndef WAVEFOLDER_DRIVE
-#define WAVEFOLDER_DRIVE 3.0f  // Simple: 1.5, Smooth: 1.3, Sine: 2.0
+#define WAVEFOLDER_DRIVE 1.0f
 #endif
 
-// Wavefolder threshold (where folding begins)
-// Lower = earlier/more folding, Higher = later/less folding
-// Range: 0.3 to 1.0
+// Wavefolder threshold (0.3–1.0). Lower → folds sooner, more distortion; higher → more headroom.
 #ifndef WAVEFOLDER_THRESHOLD
-#define WAVEFOLDER_THRESHOLD 0.9f  // Simple/Smooth: 0.65-0.7, not used for Sine
+#define WAVEFOLDER_THRESHOLD 1.0f
 #endif
 
-// Number of folds (Simple wavefolder only)
-// More folds = more complex harmonic content
-// Range: 1 to 5
+// Simple wavefolder fold count (1–5). Lower → cleaner; higher → complex/glitchy.
 #ifndef WAVEFOLDER_NUM_FOLDS
-#define WAVEFOLDER_NUM_FOLDS 2  // Default: 3 folds
+#define WAVEFOLDER_NUM_FOLDS 5
 #endif
 
-// Wavefolder smoothness (Smooth wavefolder only)
-// Controls transition region width around fold points
-// Higher = smoother transitions, Lower = sharper folds
-// Range: 0.01 to 0.1
+// Smooth wavefolder knee width (0.01–0.1). Lower → sharper knee; higher → rounder knee.
 #ifndef WAVEFOLDER_SMOOTHNESS
-#define WAVEFOLDER_SMOOTHNESS 0.01f  // Default: 0.05 (soft knee)
+#define WAVEFOLDER_SMOOTHNESS 0.01f
 #endif
 
-// Sinusoidal wavefolder scaling
-// Controls output amplitude of sine-based folder
-// Range: 0.5 to 1.0
+// Sinusoidal wavefolder scaling (0.5–1.0). Lower → quieter, softer; higher → louder, richer.
 #ifndef WAVEFOLDER_SINE_SCALE
-#define WAVEFOLDER_SINE_SCALE 1.0f  // Default: 0.85
+#define WAVEFOLDER_SINE_SCALE 1.0f
 #endif
 
-// Mono Radius Haas stereo width
-// Adds psychoacoustic stereo width to mono radius mode
-// 0.0 = Pure mono (no stereo width)
-// 0.5 = Medium width (~10ms delay, balanced)
-// 1.0 = Maximum width (~20ms delay, very wide)
-// Range: 0.0 to 1.0
+// Mono radius Haas width (0–1). Lower → mono centre; higher → wider stereo via short delay.
 #ifndef MONO_RADIUS_STEREO_WIDTH
-#define MONO_RADIUS_STEREO_WIDTH 0.8f  // Subtle width
+#define MONO_RADIUS_STEREO_WIDTH 1.0f
 #endif
 
-// ==============================================================================
-// 5. HARDWARE / PIN CONFIGURATION
-// ==============================================================================
+// ============================================================================
+// HARDWARE & IO
+// ============================================================================
 
-// SPI pins (Daisy Seed standard)
-#define SPI_CLOCK_SPEED 20000000  // 20 MHz
-#define CS_PIN PIN_SPI_SS         // D7 (Chip Select)
+#define SPI_CLOCK_SPEED 20000000
+#define CS_PIN PIN_SPI_SS
 
-// Encoder pins
-#define ENCODER_1_PIN_A 24  // D24 - Engine selector
-#define ENCODER_1_PIN_B 25  // D25
-#define ENCODER_2_PIN_A 26  // D26 - Sonifier/Saturation selector
-#define ENCODER_2_PIN_B 27  // D27
+#define ENCODER_1_PIN_A 24
+#define ENCODER_1_PIN_B 25
+#define ENCODER_2_PIN_A 26
+#define ENCODER_2_PIN_B 27
 
-// Mode switch button
-#define MODE_SWITCH_BUTTON 28  // D28 - SPI source toggle
+#define MODE_SWITCH_BUTTON 28
 
-// Analog input configuration
-// ADC Resolution: 12-bit = 4096 discrete levels (0 to 4095)
-// Using 4096.0f ensures full range: ADC=4095 → normalized=0.9998 ≈ 1.0
-#define ADC_RESOLUTION 4096.0f  // 12-bit ADC divisor (4096 levels)
-#define ADC_CHANNELS 8          // A0-A7
+#ifdef ADC_RESOLUTION
+#undef ADC_RESOLUTION
+#endif
+#define ADC_RESOLUTION 4096.0f
+#define ADC_CHANNELS 8
 
-// EMA filter alpha (analog input smoothing)
-// Lower = smoother but slower response
-// Higher = faster response but more jitter
-// Range: 0.01 to 0.2
-#define INPUT_EMA_ALPHA 0.01f  // ~40Hz cutoff
+// Analog EMA alpha (0.01–0.2). Lower → steadier readings; higher → faster tracking, more noise.
+#define INPUT_EMA_ALPHA 0.02f
 
-// ==============================================================================
-// 6. SCREEN / COORDINATE MAPPING
-// ==============================================================================
+// Analog deadband (0–0.1). Higher → ignores more jitter; lower → reacts to tiny movements.
+#ifndef INPUT_DEADBAND
+#define INPUT_DEADBAND 0.004f
+#endif
 
-// Screen dimensions and margins
-#define SCREEN_MIN 4               // 4px margin
-#define SCREEN_MAX 715             // 720x720 display (4-715 range)
-#define SCREEN_CENTER_X 360        // Center X
-#define SCREEN_CENTER_Y 360        // Center Y
+// ============================================================================
+// DISPLAY MAPPING
+// ============================================================================
 
-// ==============================================================================
-// 7. TIMING / BUFFER CONFIGURATION
-// ==============================================================================
+#define SCREEN_MIN 4
+#define SCREEN_MAX 715
+#define SCREEN_CENTER_X 360
+#define SCREEN_CENTER_Y 360
 
-// DC blocking filter frequency (highpass)
-// Sets the -3dB cutoff point for the highpass filter on the audio output.
-// Useful values:
-// 1.0f  - Preserves very low bass, minimal impact.
-// 5.0f  - Standard for removing DC offset without affecting bass.
-// 10.0f - Gentle bass roll-off, useful for cleaning up muddy mixes.
-// 20.0f - Audible bass cut, can be used as a creative effect.
-#define DC_BLOCK_FREQ_HZ 5.0f  // Current setting (removes DC drift and some sub-bass)
+// ============================================================================
+// TIMING / BUFFERS
+// ============================================================================
 
-// Haas effect configuration (Mono Radius stereo width)
-#define HAAS_MAX_DELAY_MS 40  // Maximum delay: 20ms
-#define HAAS_BUFFER_SIZE 1920  // 20ms at 96 kHz
+// DC blocker cutoff in Hz. Lower → keeps sub bass; higher → clears low-end rumble faster.
+#define DC_BLOCK_FREQ_HZ 5.0f
 
-// Button debounce time
-#define BUTTON_DEBOUNCE_MS 200  // 200ms
+#define HAAS_MAX_DELAY_MS 40
+#define HAAS_BUFFER_SIZE 2800
 
-// SPI send interval for loop timing
-#define SEND_INTERVAL_MS 1  // 1ms (not used if SPI_SEND_INTERVAL_US is defined)
+#define BUTTON_DEBOUNCE_MS 200
+#define SEND_INTERVAL_MS 1
 
-// ==============================================================================
-// 8. ENGINE CONFIGURATION
-// ==============================================================================
+// ============================================================================
+// ENGINE & PROTOCOL
+// ============================================================================
 
-// Number of engines available
-#define NUM_ENGINES 4
+#define NUM_ENGINES 6
+#define NUM_OUTPUT_MODES 6
 
-// Number of output modes (sonifier × saturation combinations)
-#define NUM_OUTPUT_MODES 6  // 2 sonifiers × 3 saturations
-
-// ==============================================================================
-// 9. PROTOCOL / COMMUNICATION
-// ==============================================================================
-
-// SPI protocol version
 #define PLOTTER_PROTOCOL_VERSION 4
 
+// ============================================================================
+// DERIVED VALUES (DO NOT EDIT)
+// ============================================================================
 
-// ==============================================================================
-// 11. CALCULATED VALUES (DO NOT EDIT)
-// ==============================================================================
-
-// These are computed from the settings above
-
-// Base frequency for C1 (MIDI note 24)
-#define BASE_FREQ_C1 32.70f  // Hz
-
-// Haas delay samples calculation
+#define BASE_FREQ_C1 32.70f
 #define HAAS_DELAY_SAMPLES_CALC ((int)(MONO_RADIUS_STEREO_WIDTH * HAAS_BUFFER_SIZE))
 
-// ==============================================================================
-// END OF CONFIGURATION
-// ==============================================================================
-
+// ============================================================================

@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <cmath>
 #include "Config.h"
 
 // EMA filter for smooth analog inputs
@@ -41,7 +42,8 @@ public:
         for (int i = 0; i < ADC_CHANNELS; i++) {
             int raw = analogRead(A0 + i);
             float normalized = raw / ADC_RESOLUTION;  // From Config.h
-            filters_[i].Process(normalized);
+            float smoothed = filters_[i].Process(normalized);
+            values_[i] = smoothed;
         }
     }
     
@@ -50,7 +52,16 @@ public:
         for (int i = 0; i < ADC_CHANNELS; i++) {
             int raw = analogRead(A0 + i);
             float normalized = raw / ADC_RESOLUTION;  // From Config.h
-            values_[i] = filters_[i].Process(normalized);
+            float smoothed = filters_[i].Process(normalized);
+
+            if (INPUT_DEADBAND > 0.0f) {
+                float delta = fabsf(smoothed - values_[i]);
+                if (delta >= INPUT_DEADBAND) {
+                    values_[i] = smoothed;
+                }
+            } else {
+                values_[i] = smoothed;
+            }
         }
     }
     
@@ -65,4 +76,3 @@ private:
     EMAFilter filters_[ADC_CHANNELS];
     float values_[ADC_CHANNELS] = {0.0f};
 };
-
