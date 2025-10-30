@@ -81,12 +81,22 @@ void setup() {
     
     // Initialize hardware controllers
     encoder_engine.Init(ENCODER_1_PIN_A, ENCODER_1_PIN_B, 6); // 6 equations
+    renderer.SetEquation(EquationFromIndex(encoder_engine.GetCurrentEngine()));
     input_controller.Init();
     
     pinMode(MODE_SWITCH_BUTTON, INPUT_PULLUP);
     SPI.begin();
     
-    // Start audio processing
+    // CRITICAL: Pre-render initial buffer before starting audio callback
+    // This prevents race condition where AudioCallback reads uninitialized buffers
+    ParameterSnapshot initial_targets{};
+    for(int i = 0; i < 8; ++i) {
+        initial_targets.p[i] = input_controller.GetParameter(i);
+    }
+    renderer.SetTargetParameters(initial_targets);
+    renderer.RenderBlock(); // Pre-render first buffer with initial parameters
+    
+    // Start audio processing (now safe - buffers are initialized)
     DAISY.begin(AudioCallback);
 }
 

@@ -85,45 +85,49 @@ TinkerbellParams MakeTinkerbellParams(const ParameterSnapshot& snapshot) {
     return params;
 }
 
-void StepClifford(IterativeEngine::IterativeState& state, const CliffordParams& params) {
+void StepClifford(float& state_x, float& state_y, const CliffordParams& params) {
     for (int iteration = 0; iteration < params.iterations; ++iteration) {
-        const float x = state.x;
-        const float y = state.y;
+        const float x = state_x;
+        const float y = state_y;
 
-        const float nx = std::sinf(params.a * y) + params.c * std::cosf(params.a * x);
-        const float ny = std::sinf(params.b * x) + params.d * std::cosf(params.b * y);
+        const float nx =
+            static_cast<float>(std::sin(params.a * y)) +
+            params.c * static_cast<float>(std::cos(params.a * x));
+        const float ny =
+            static_cast<float>(std::sin(params.b * x)) +
+            params.d * static_cast<float>(std::cos(params.b * y));
 
-        state.x = (1.0f - params.alpha) * x + params.alpha * nx;
-        state.y = (1.0f - params.alpha) * y + params.alpha * ny;
+        state_x = (1.0f - params.alpha) * x + params.alpha * nx;
+        state_y = (1.0f - params.alpha) * y + params.alpha * ny;
 
-        if (!IsFinitePair(state.x, state.y)) {
-            state.x = kSmallSeed;
-            state.y = 0.0f;
+        if (!IsFinitePair(state_x, state_y)) {
+            state_x = kSmallSeed;
+            state_y = 0.0f;
             break;
         }
 
-        SoftClamp(state.x, state.y, params.energy_max);
+        SoftClamp(state_x, state_y, params.energy_max);
     }
 }
 
-void StepTinkerbell(IterativeEngine::IterativeState& state, const TinkerbellParams& params) {
+void StepTinkerbell(float& state_x, float& state_y, const TinkerbellParams& params) {
     for (int iteration = 0; iteration < params.iterations; ++iteration) {
-        const float x = state.x;
-        const float y = state.y;
+        const float x = state_x;
+        const float y = state_y;
 
         const float nx = (x * x - y * y) + params.a * x + params.b * y;
         const float ny = (2.0f * x * y) + params.c * x + params.d * y;
 
-        state.x = (1.0f - params.alpha) * x + params.alpha * nx;
-        state.y = (1.0f - params.alpha) * y + params.alpha * ny;
+        state_x = (1.0f - params.alpha) * x + params.alpha * nx;
+        state_y = (1.0f - params.alpha) * y + params.alpha * ny;
 
-        if (!IsFinitePair(state.x, state.y)) {
-            state.x = kSmallSeed;
-            state.y = 0.0f;
+        if (!IsFinitePair(state_x, state_y)) {
+            state_x = kSmallSeed;
+            state_y = 0.0f;
             break;
         }
 
-        SoftClamp(state.x, state.y, params.energy_max);
+        SoftClamp(state_x, state_y, params.energy_max);
     }
 }
 
@@ -147,7 +151,7 @@ void IterativeEngine::Process(float* x, float* y, size_t size) {
         case IterativeAlgorithm::TINKERBELL: {
             const TinkerbellParams params = MakeTinkerbellParams(smoothed_params_);
             for (size_t i = 0; i < size; ++i) {
-                StepTinkerbell(audio_state_, params);
+                StepTinkerbell(audio_state_.x, audio_state_.y, params);
                 x[i] = params.scale * audio_state_.x;
                 y[i] = params.scale * audio_state_.y;
             }
@@ -157,7 +161,7 @@ void IterativeEngine::Process(float* x, float* y, size_t size) {
         default: {
             const CliffordParams params = MakeCliffordParams(smoothed_params_);
             for (size_t i = 0; i < size; ++i) {
-                StepClifford(audio_state_, params);
+                StepClifford(audio_state_.x, audio_state_.y, params);
                 x[i] = params.scale * audio_state_.x;
                 y[i] = params.scale * audio_state_.y;
             }
@@ -176,14 +180,14 @@ PhysicsPoint IterativeEngine::ProcessVisualSample() {
         case IterativeAlgorithm::TINKERBELL: {
             TinkerbellParams params = MakeTinkerbellParams(smoothed_params_);
             params.iterations = std::max(1, params.iterations / 2);
-            StepTinkerbell(visual_state_, params);
+            StepTinkerbell(visual_state_.x, visual_state_.y, params);
             return {params.scale * visual_state_.x, params.scale * visual_state_.y};
         }
         case IterativeAlgorithm::CLIFFORD:
         default: {
             CliffordParams params = MakeCliffordParams(smoothed_params_);
             params.iterations = std::max(1, params.iterations / 2);
-            StepClifford(visual_state_, params);
+            StepClifford(visual_state_.x, visual_state_.y, params);
             return {params.scale * visual_state_.x, params.scale * visual_state_.y};
         }
     }
