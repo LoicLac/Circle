@@ -3,9 +3,11 @@
 #include "ParameterMap.h"
 #include <cmath>
 
+// Compile-time output scale factor for amplitude normalization
+static constexpr float EFS_SCALE_FACTOR = 1.0f;
+
 // Parameter definitions for Elliptic Fourier Series Engine (P2-P8)
-static const ParameterDef EFS_PARAMS[7] = {
-    {"XY Balance", 0.1f, 10.0f, 1.0f, ParamScale::EXPONENTIAL_CENTERED, ""},
+static const ParameterDef EFS_PARAMS[6] = {
     {"H1 Level",   0.0f, 1.0f, 2.8f, ParamScale::LINEAR, ""},
     {"H2 Level",   0.0f, 1.0f, 0.9f, ParamScale::LINEAR, ""},
     {"H3 Level",   0.0f, 1.0f, 1.2f, ParamScale::LINEAR, ""},
@@ -16,13 +18,12 @@ static const ParameterDef EFS_PARAMS[7] = {
 
 // Elliptic Fourier Series Engine (3 harmonics)
 // P1: Frequency
-// P2: XY Balance
-// P3: Harmonic 1 level
-// P4: Harmonic 2 level
-// P5: Harmonic 3 level
-// P6: Phase warp (frequency skew)
-// P7: Tilt (phase offset spread)
-// P8: Gain (handled globally)
+// P2: Harmonic 1 level
+// P3: Harmonic 2 level
+// P4: Harmonic 3 level
+// P5: Phase warp (frequency skew)
+// P6: Tilt (phase offset spread)
+// P7: Gain (handled globally)
 class EFSEngine : public DSPEngine {
 public:
     void Init(float sample_rate) override {
@@ -30,7 +31,7 @@ public:
         audio_phase_ = 0.0f;
         visual_phase_ = 0.0f;
 
-        xy_balance_ = xy_balance_target_ = 1.0f;
+        xy_balance_ = 0.5f;
         h1_level_ = h1_level_target_ = 0.8f;
         h2_level_ = h2_level_target_ = 0.4f;
         h3_level_ = h3_level_target_ = 0.2f;
@@ -42,7 +43,7 @@ public:
     }
 
     const ParameterDef* GetParameterDefs() const override { return EFS_PARAMS; }
-    uint8_t GetParameterCount() const override { return 7; }
+    uint8_t GetParameterCount() const override { return 6; }
 
     PhysicsPoint CalculatePoint(float phase) override {
         PhysicsPoint point;
@@ -72,11 +73,21 @@ public:
 
         x += h3_level_ * cosf(phase3 - tilt_angle);
         y += h3_level_ * sinf(phase3 + 0.75f * tilt_angle);
+        
+#if ANALYTIC_NORMALIZATION_ENABLE
+        float mag = sqrtf(x * x + y * y);
+        if (mag > 0.0f) {
+            float scaled_mag = mag * EFS_SCALE_FACTOR;
+            float scale = scaled_mag / mag;
+            x *= scale;
+            y *= scale;
+        }
+#endif
 
         x *= inv_sum;
         y *= inv_sum;
 
-        float x_scale = sqrtf(xy_balance_);
+        float x_scale = sqrtf(0.5f);
         float y_scale = 1.0f / x_scale;
         point.x = x * x_scale;
         point.y = y * y_scale;
@@ -91,20 +102,18 @@ public:
 
     void SetParameter(uint8_t index, float mapped_value) override {
         switch (index) {
-            case 1: xy_balance_target_ = mapped_value; break;
-            case 2: h1_level_target_ = mapped_value; break;
-            case 3: h2_level_target_ = mapped_value; break;
-            case 4: h3_level_target_ = mapped_value; break;
-            case 5: phase_warp_target_ = mapped_value; break;
-            case 6: tilt_target_ = mapped_value; break;
-            case 7: /* gain handled globally */ break;
+            case 1: h1_level_target_ = mapped_value; break;
+            case 2: h2_level_target_ = mapped_value; break;
+            case 3: h3_level_target_ = mapped_value; break;
+            case 4: phase_warp_target_ = mapped_value; break;
+            case 5: tilt_target_ = mapped_value; break;
+            case 6: /* gain handled globally */ break;
         }
     }
 
 protected:
     void SmoothParameters() override {
         DSPEngine::SmoothParameters();
-        xy_balance_ += (xy_balance_target_ - xy_balance_) * PARAM_SMOOTH_COEFF;
         h1_level_ += (h1_level_target_ - h1_level_) * PARAM_SMOOTH_COEFF;
         h2_level_ += (h2_level_target_ - h2_level_) * PARAM_SMOOTH_COEFF;
         h3_level_ += (h3_level_target_ - h3_level_) * PARAM_SMOOTH_COEFF;
@@ -113,14 +122,13 @@ protected:
     }
 
 private:
-    volatile float xy_balance_ = 1.0f;
+    volatile float xy_balance_ = 0.5f;
     volatile float h1_level_ = 0.8f;
     volatile float h2_level_ = 0.4f;
     volatile float h3_level_ = 0.2f;
     volatile float phase_warp_ = 1.0f;
     volatile float tilt_ = 0.5f;
 
-    volatile float xy_balance_target_ = 1.0f;
     volatile float h1_level_target_ = 0.8f;
     volatile float h2_level_target_ = 0.4f;
     volatile float h3_level_target_ = 0.2f;

@@ -11,6 +11,8 @@
 #include "ParameterMap.h"
 #include "HarmonicXYEngine.h"
 #include "EFSEngine.h"
+#include "LorenzAttractorEngine.h"
+#include "DeJongAttractorEngine.h"
 #include "SuperformulaCascadeEngine.h"
 #include "RosePolarEngine.h"
 #include "TrochoideEngine.h"
@@ -34,6 +36,8 @@ const unsigned long SEND_INTERVAL_US = SPI_SEND_INTERVAL_US;
 
 HarmonicXYEngine harmonic_engine;
 EFSEngine efs_engine;
+LorenzAttractorEngine lorenz_engine;
+DeJongAttractorEngine dejong_engine;
 SuperformulaCascadeEngine superformula_cascade_engine;
 RosePolarEngine rose_engine;
 TrochoideEngine trochoid_engine;
@@ -43,10 +47,12 @@ SuperformulaEngine superformula_engine;
 DSPEngine* engines[NUM_ENGINES] = {
     &harmonic_engine,               // 0: Harmonic XY
     &efs_engine,                    // 1: Elliptic Fourier Series
-    &superformula_cascade_engine,   // 2: Superformula Cascade
-    &rose_engine,                   // 3: Rose Polar
-    &trochoid_engine,               // 4: Trochoid
-    &superformula_engine            // 5: Superformula (classic)
+    &lorenz_engine,                 // 2: Lorenz Attractor
+    &dejong_engine,                 // 3: De Jong Attractor (NEW)
+    &superformula_cascade_engine,   // 4: Superformula Cascade
+    &rose_engine,                   // 5: Rose Polar
+    &trochoid_engine,               // 6: Trochoid
+    &superformula_engine            // 7: Superformula (classic)
 };
 
 DSPEngine* current_engine = &harmonic_engine;
@@ -331,6 +337,7 @@ void setup() {
     
     // Configure mode switch button (D28)
     pinMode(MODE_SWITCH_BUTTON, INPUT_PULLUP);  // Active LOW (press = GND)
+    pinMode(RESEED_BUTTON, INPUT_PULLUP);       // Active LOW (press = GND)
     
     // Configure SPI
     pinMode(CS_PIN, OUTPUT);
@@ -370,6 +377,14 @@ void loop() {
             // Serial.println(spi_source_mode == SPI_SOURCE_VISUAL ? "Mode: VISUAL" : "Mode: DAC MONITOR");
         }
     }
+
+    // Randomize state button (D29) - reseed iterative attractors
+    static bool reseed_button_last = false;
+    bool reseed_pressed = (digitalRead(RESEED_BUTTON) == LOW);
+    if (reseed_pressed && !reseed_button_last) {
+        current_engine->RandomizeState(micros());
+    }
+    reseed_button_last = reseed_pressed;
     
     // Process encoders
     encoder_engine.Process();

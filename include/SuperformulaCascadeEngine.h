@@ -3,12 +3,14 @@
 #include "ParameterMap.h"
 #include <cmath>
 
+// Compile-time output scale factor for amplitude normalization
+static constexpr float SUPERFORMULA_CASCADE_SCALE_FACTOR = 1.5f;
+
 // Parameter definitions for Superformula Cascade Engine (P2-P8)
-static const ParameterDef SUPERFORMULA_CASCADE_PARAMS[7] = {
-    {"XY Balance",   0.1f,  10.0f,  1.0f,  ParamScale::EXPONENTIAL_CENTERED, ""},
-    {"Base M",       0.1f,  32.0f,  6.0f,  ParamScale::LINEAR, ""},
-    {"Base Sharp",   0.1f,  32.0f,  1.5f,  ParamScale::LOG_FROM_MIN, ""},
-    {"Cascade M",    0.1f,  96.0f,  18.0f, ParamScale::LINEAR, ""},
+static const ParameterDef SUPERFORMULA_CASCADE_PARAMS[6] = {
+    {"Base M",       0.01f,  32.0f,  6.0f,  ParamScale::LINEAR, ""},
+    {"Base Sharp",   0.01f,  32.0f,  1.5f,  ParamScale::LOG_FROM_MIN, ""},
+    {"Cascade M",    0.01f,  96.0f,  18.0f, ParamScale::LINEAR, ""},
     {"Warp Depth",   0.0f,  22.0f,  2.0f,  ParamScale::LINEAR, ""},
     {"Cascade Mix",  0.0f,  1.0f,   0.5f,  ParamScale::LINEAR, ""},
     {"Gain",         0.0f,  1.0f,   0.5f,  ParamScale::LINEAR, ""}
@@ -16,13 +18,12 @@ static const ParameterDef SUPERFORMULA_CASCADE_PARAMS[7] = {
 
 // Superformula Cascade Engine
 // P1: Frequency
-// P2: XY Balance
-// P3: Base M (petal count of primary superformula)
-// P4: Base Sharp (controls n exponents)
-// P5: Cascade M (petal multiplier of secondary superformula)
-// P6: Warp Depth (phase distortion amplitude)
-// P7: Cascade Mix (blend between base and cascaded formulas)
-// P8: Gain (handled globally)
+// P2: Base M (petal count of primary superformula)
+// P3: Base Sharp (controls n exponents)
+// P4: Cascade M (petal multiplier of secondary superformula)
+// P5: Warp Depth (phase distortion amplitude)
+// P6: Cascade Mix (blend between base and cascaded formulas)
+// P7: Gain (handled globally)
 class SuperformulaCascadeEngine : public DSPEngine {
 public:
     void Init(float sample_rate) override {
@@ -30,7 +31,7 @@ public:
         audio_phase_ = 0.0f;
         visual_phase_ = 0.0f;
 
-        xy_balance_ = xy_balance_target_ = 1.0f;
+        xy_balance_ = 0.5f;
         base_m_ = base_m_target_ = 6.0f;
         base_sharp_ = base_sharp_target_ = 1.5f;
         cascade_m_ = cascade_m_target_ = 18.0f;
@@ -42,7 +43,7 @@ public:
     }
 
     const ParameterDef* GetParameterDefs() const override { return SUPERFORMULA_CASCADE_PARAMS; }
-    uint8_t GetParameterCount() const override { return 7; }
+    uint8_t GetParameterCount() const override { return 6; }
 
     PhysicsPoint CalculatePoint(float phase) override {
         PhysicsPoint point;
@@ -63,12 +64,17 @@ public:
         float r2 = ComputeSuperformula(theta2, cascade_m, cascade_n, cascade_n, cascade_n);
 
         float radius = (1.0f - mix) * r1 + mix * r2;
+
+#if ANALYTIC_NORMALIZATION_ENABLE
+        radius *= SUPERFORMULA_CASCADE_SCALE_FACTOR;
+#else
         radius = Constrain(radius, 0.0f, 8.0f);
+#endif
 
         float x = radius * cosf(phase);
         float y = radius * sinf(phase);
 
-        float x_scale = sqrtf(xy_balance_);
+        float x_scale = sqrtf(0.5f);
         float y_scale = 1.0f / x_scale;
         point.x = x * x_scale;
         point.y = y * y_scale;
@@ -83,20 +89,18 @@ public:
 
     void SetParameter(uint8_t index, float mapped_value) override {
         switch (index) {
-            case 1: xy_balance_target_ = mapped_value; break;
-            case 2: base_m_target_ = mapped_value; break;
-            case 3: base_sharp_target_ = mapped_value; break;
-            case 4: cascade_m_target_ = mapped_value; break;
-            case 5: warp_depth_target_ = mapped_value; break;
-            case 6: cascade_mix_target_ = mapped_value; break;
-            case 7: /* gain handled globally */ break;
+            case 1: base_m_target_ = mapped_value; break;
+            case 2: base_sharp_target_ = mapped_value; break;
+            case 3: cascade_m_target_ = mapped_value; break;
+            case 4: warp_depth_target_ = mapped_value; break;
+            case 5: cascade_mix_target_ = mapped_value; break;
+            case 6: /* gain handled globally */ break;
         }
     }
 
 protected:
     void SmoothParameters() override {
         DSPEngine::SmoothParameters();
-        xy_balance_ += (xy_balance_target_ - xy_balance_) * PARAM_SMOOTH_COEFF;
         base_m_ += (base_m_target_ - base_m_) * PARAM_SMOOTH_COEFF;
         base_sharp_ += (base_sharp_target_ - base_sharp_) * PARAM_SMOOTH_COEFF;
         cascade_m_ += (cascade_m_target_ - cascade_m_) * PARAM_SMOOTH_COEFF;
@@ -122,14 +126,13 @@ private:
         return powf(inner, -1.0f / n1);
     }
 
-    volatile float xy_balance_ = 1.0f;
+    volatile float xy_balance_ = 0.5f;
     volatile float base_m_ = 6.0f;
     volatile float base_sharp_ = 1.5f;
     volatile float cascade_m_ = 18.0f;
     volatile float warp_depth_ = 2.0f;
     volatile float cascade_mix_ = 0.5f;
 
-    volatile float xy_balance_target_ = 1.0f;
     volatile float base_m_target_ = 6.0f;
     volatile float base_sharp_target_ = 1.5f;
     volatile float cascade_m_target_ = 18.0f;

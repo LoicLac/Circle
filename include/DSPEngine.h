@@ -52,6 +52,7 @@ public:
     PhysicsPoint Process() { return ProcessAudio(); }  // Alias for compatibility
     
     PhysicsPoint ProcessAudio() {
+        processing_visual_call_ = false;
         // Smooth parameters for zipper-free audio (called at audio rate)
         SmoothParameters();
         
@@ -62,6 +63,7 @@ public:
     }
     
     PhysicsPoint ProcessVisual() {
+        processing_visual_call_ = true;
         // Visual uses target parameters directly (no smoothing needed at 1 kHz)
         PhysicsPoint p = CalculatePoint(visual_phase_);
         p = visual_normalizer_.Process(p);
@@ -92,6 +94,9 @@ public:
         audio_normalizer_.Reset();
         visual_normalizer_.Reset();
     }
+
+    // Optional: randomize internal state (iterative attractors override)
+    virtual void RandomizeState(uint32_t /*seed*/) {}
 
 protected:
     struct Normalizer {
@@ -277,6 +282,8 @@ protected:
     float normalizer_min_gain_ = DSP_NORMALIZER_MIN_GAIN;
     float normalizer_max_gain_ = DSP_NORMALIZER_MAX_GAIN;
 
+    bool IsVisualCall() const { return processing_visual_call_; }
+
     // Pure calculation method - takes phase as parameter
     virtual PhysicsPoint CalculatePoint(float phase) = 0;
 
@@ -373,4 +380,6 @@ protected:
         if (coeff > 1.0f) return 1.0f;
         return coeff;
     }
+
+    bool processing_visual_call_ = false;
 };
